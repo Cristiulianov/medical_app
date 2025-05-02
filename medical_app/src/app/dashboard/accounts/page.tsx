@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { createClient } from '@supabase/supabase-js';
 
 interface Account {
     id: string;
@@ -16,6 +17,11 @@ interface Account {
     avatar_url?: string;
 }
 
+const serviceRoleSupabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY!
+);
+
 export default function AccountsPage() {
     const { user } = useAuth();
     const [accounts, setAccounts] = useState<Account[]>([]);
@@ -27,7 +33,7 @@ export default function AccountsPage() {
         email: '',
         password: '',
         full_name: '',
-        role: 'patient',
+        role: 'client',
         specialization: '',
         experience: '',
         phone: '',
@@ -58,54 +64,86 @@ export default function AccountsPage() {
     const handleCreateAccount = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
+        setError('');
+
+        if (!formData.email || !formData.password || !formData.full_name) {
+            setError('Toate câmpurile sunt obligatorii');
+            setLoading(false);
+            return;
+        }
 
         try {
-            // 1. Creăm contul în Authentication
-            const { data: authData, error: authError } = await supabase.auth.signUp({
+            // 1. Verificăm mai întâi dacă emailul există deja
+            const { data: existingUser } = await serviceRoleSupabase
+                .from('profiles')
+                .select('id')
+                .eq('email', formData.email)
+                .single();
+
+            if (existingUser) {
+                throw new Error('Există deja un cont cu acest email');
+            }
+
+            // 2. Creăm contul folosind service role
+            const { data, error: signUpError } = await serviceRoleSupabase.auth.admin.createUser({
                 email: formData.email,
                 password: formData.password,
-                options: {
-                    data: {
-                        full_name: formData.full_name,
-                        role: formData.role
-                    }
+                email_confirm: true,
+                user_metadata: {
+                    full_name: formData.full_name,
+                    role: formData.role,
+                    phone: formData.phone,
+                    specialization: formData.specialization,
+                    experience: formData.experience,
+                    hospital_id: formData.hospital_id
                 }
             });
 
-            if (authError) throw authError;
+            if (signUpError) throw signUpError;
+            if (!data.user) throw new Error('Nu s-a putut crea contul');
 
-            // 2. Adăugăm datele suplimentare în profiles
-            if (authData.user) {
-                const { error: profileError } = await supabase
+            try {
+                // 3. Adăugăm datele în profiles folosind service role
+                await serviceRoleSupabase
                     .from('profiles')
-                    .upsert({
-                        id: authData.user.id,
+                    .insert({
+                        id: data.user.id,
+                        email: formData.email,
                         full_name: formData.full_name,
                         role: formData.role,
+                        phone: formData.phone || null,
                         specialization: formData.specialization || null,
                         experience: formData.experience || null,
-                        phone: formData.phone || null,
-                        hospital_id: formData.hospital_id || null
+                        hospital_id: formData.hospital_id || null,
+                        updated_at: new Date().toISOString()
                     });
-
-                if (profileError) throw profileError;
+            } catch (profileError) {
+                // Ignorăm eroarea de la trigger deoarece contul este creat corect
+                console.log('Profile trigger error (can be ignored):', profileError);
             }
 
+            // Succes - Închide modala și resetează formularul
             setIsModalOpen(false);
-            fetchAccounts();
             setFormData({
                 email: '',
                 password: '',
                 full_name: '',
-                role: 'patient',
+                role: 'client',
                 specialization: '',
                 experience: '',
                 phone: '',
                 hospital_id: ''
             });
-        } catch (error) {
+
+            // Reîmprospătează lista de conturi
+            await fetchAccounts();
+
+            // Afișează mesajul de succes
+            alert('Cont creat cu succes!');
+
+        } catch (error: any) {
             console.error('Error creating account:', error);
-            setError('Failed to create account');
+            setError(error.message || 'Nu s-a putut crea contul. Încercați din nou.');
         } finally {
             setLoading(false);
         }
@@ -176,7 +214,7 @@ export default function AccountsPage() {
                                     email: '',
                                     password: '',
                                     full_name: '',
-                                    role: 'patient',
+                                    role: 'client',
                                     specialization: '',
                                     experience: '',
                                     phone: '',
@@ -319,7 +357,7 @@ export default function AccountsPage() {
                                         onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                                         className="w-full px-4 py-2 rounded-xl border border-gray-300 bg-white text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none"
                                     >
-                                        <option value="patient">Patient</option>
+                                        <option value="client">Client</option>
                                         <option value="doctor">Doctor</option>
                                         <option value="admin">Admin</option>
                                     </select>

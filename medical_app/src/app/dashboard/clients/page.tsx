@@ -38,12 +38,11 @@ export default function ClientsPage() {
     };
 
     const filteredClients = clients.filter(client => 
-        (client.user_metadata?.full_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-        (client.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-        (client.user_metadata?.phone?.toLowerCase() || '').includes(searchTerm.toLowerCase())
+        (client.full_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+        (client.email?.toLowerCase() || '').includes(searchTerm.toLowerCase())
     );
 
-    const getInitials = (name?: string) => {
+    const getInitials = (name: string = '') => {
         if (!name) return '?';
         return name.split(' ')
             .map(part => part[0])
@@ -141,52 +140,65 @@ export default function ClientsPage() {
                 </div>
 
                 {/* Clients Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                     {filteredClients.map((client) => (
                         <div key={client.id} 
                              className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-                            <div className="p-6">
-                                <div className="flex items-center mb-6">
-                                    <div className="relative">
-                                        <div className="h-16 w-16 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xl font-bold">
-                                            {getInitials(client.user_metadata?.full_name)}
+                            <div className="p-8">
+                                <div className="flex items-start space-x-6 mb-6">
+                                    <div className="relative flex-shrink-0">
+                                        <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold">
+                                            {getInitials(client.full_name)}
                                         </div>
-                                        <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-green-400 border-2 border-white"></div>
+                                        <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-green-400 border-2 border-white"></div>
                                     </div>
-                                    <div className="ml-4">
-                                        <h3 className="text-xl font-bold text-gray-900">
-                                            {client.user_metadata?.full_name || 'Unnamed Client'}
+                                    <div className="flex-1">
+                                        <h3 className="text-2xl font-bold text-gray-900 mb-1">
+                                            {client.full_name || 'Unnamed Client'}
                                         </h3>
-                                        <p className="text-sm text-gray-500">{client.email || 'No email available'}</p>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-3">
-                                    {client.user_metadata?.phone && (
-                                        <div className="flex items-center text-sm">
-                                            <svg className="h-5 w-5 text-indigo-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
-                                            </svg>
-                                            <span className="text-gray-700">{client.user_metadata.phone}</span>
+                                        <div className="space-y-2">
+                                            <div className="flex items-center text-sm text-gray-600">
+                                                <svg className="h-5 w-5 text-indigo-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                                </svg>
+                                                <span className="text-gray-700">{client.email || 'No email available'}</span>
+                                            </div>
+                                            {client.user_metadata?.phone && (
+                                                <div className="flex items-center text-sm">
+                                                    <svg className="h-5 w-5 text-indigo-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                                                    </svg>
+                                                    <span className="text-gray-700">{client.user_metadata.phone}</span>
+                                                </div>
+                                            )}
+                                            <div className="flex items-center text-sm">
+                                                <svg className="h-5 w-5 text-indigo-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                                </svg>
+                                                <span className="text-gray-700">
+                                                    Membru din {new Date(client.created_at).toLocaleDateString('ro-RO', {
+                                                        year: 'numeric',
+                                                        month: 'long',
+                                                        day: 'numeric'
+                                                    })}
+                                                </span>
+                                            </div>
                                         </div>
-                                    )}
-                                    <div className="flex items-center text-sm">
-                                        <svg className="h-5 w-5 text-indigo-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                                        </svg>
-                                        <span className="text-gray-700">
-                                            Joined {new Date(client.created_at).toLocaleDateString()}
-                                        </span>
                                     </div>
                                 </div>
 
-                                <div className="mt-6 flex space-x-3">
-                                    <button className="flex-1 bg-indigo-600 text-white py-2 px-4 rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors duration-200">
-                                        View Profile
-                                    </button>
-                                    <button className="flex-1 bg-gray-100 text-gray-700 py-2 px-4 rounded-xl text-sm font-medium hover:bg-gray-200 transition-colors duration-200">
-                                        Send Message
-                                    </button>
+                                {/* Informații adiționale */}
+                                <div className="border-t border-gray-100 pt-6 mt-6">
+                                    <div className="grid grid-cols-2 gap-4 mb-6">
+                                        <div className="bg-gray-50 rounded-xl p-4">
+                                            <div className="text-sm font-medium text-gray-500">Ultima vizită</div>
+                                            <div className="mt-1 text-lg font-semibold text-gray-900">12 Mar 2024</div>
+                                        </div>
+                                        <div className="bg-gray-50 rounded-xl p-4">
+                                            <div className="text-sm font-medium text-gray-500">Următoarea programare</div>
+                                            <div className="mt-1 text-lg font-semibold text-gray-900">25 Mar 2024</div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>

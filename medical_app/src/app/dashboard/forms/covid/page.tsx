@@ -113,13 +113,13 @@ export default function CovidFormPage() {
                                             <select
                                                 id={field.id}
                                                 required={field.required}
-                                                className="block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg transition-all duration-200 hover:border-indigo-300"
+                                                className="block w-full pl-3 pr-10 py-3 text-base text-gray-900 bg-white border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg transition-all duration-200 hover:border-indigo-300"
                                                 value={formData[field.id] || ''}
                                                 onChange={(e) => handleInputChange(field.id, e.target.value)}
                                             >
-                                                <option value="">Select an option</option>
+                                                <option value="" className="text-gray-500">Select an option</option>
                                                 {field.options?.map((option) => (
-                                                    <option key={option} value={option}>
+                                                    <option key={option} value={option} className="text-gray-900">
                                                         {option}
                                                     </option>
                                                 ))}
@@ -130,7 +130,7 @@ export default function CovidFormPage() {
                                                 id={field.id}
                                                 required={field.required}
                                                 step="0.1"
-                                                className="block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg transition-all duration-200 hover:border-indigo-300"
+                                                className="block w-full pl-3 pr-10 py-3 text-base text-gray-900 bg-white border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg transition-all duration-200 hover:border-indigo-300"
                                                 value={formData[field.id] || ''}
                                                 onChange={(e) => handleInputChange(field.id, parseFloat(e.target.value))}
                                             />
@@ -139,7 +139,7 @@ export default function CovidFormPage() {
                                                 type="text"
                                                 id={field.id}
                                                 required={field.required}
-                                                className="block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg transition-all duration-200 hover:border-indigo-300"
+                                                className="block w-full pl-3 pr-10 py-3 text-base text-gray-900 bg-white border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg transition-all duration-200 hover:border-indigo-300"
                                                 value={formData[field.id] || ''}
                                                 onChange={(e) => handleInputChange(field.id, e.target.value)}
                                             />

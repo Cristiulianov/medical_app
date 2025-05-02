@@ -78,19 +78,32 @@ export default function StatisticsPage() {
                 .select('*', { count: 'exact' });
 
             // Fetch form submissions grouped by template
-            const { data: formSubmissions } = await supabase
+            const { data: formSubmissions, error: submissionsError } = await supabase
                 .from('form_submissions')
                 .select(`
-                    template_id,
-                    form_templates (name)
+                    *,
+                    form_templates (
+                        id,
+                        name
+                    )
                 `);
 
-            // Count submissions by template
-            const submissionsByTemplate = formSubmissions?.reduce((acc, curr) => {
-                const templateName = curr.form_templates?.name || 'Unknown';
+            if (submissionsError) throw submissionsError;
+
+            // Procesăm datele pentru grafic
+            const submissionsByTemplate = formSubmissions?.reduce((acc, submission) => {
+                const templateName = submission.form_templates?.name || 'Unknown';
                 acc[templateName] = (acc[templateName] || 0) + 1;
                 return acc;
             }, {} as Record<string, number>);
+
+            // Convertim datele în formatul necesar pentru grafic
+            const formSubmissionsArray = Object.entries(submissionsByTemplate || {}).map(
+                ([name, count]) => ({
+                    templateName: name,
+                    count: count,
+                })
+            );
 
             // Fetch appointments by status
             const { data: appointments } = await supabase
@@ -174,13 +187,7 @@ export default function StatisticsPage() {
                 totalPatients: totalPatients || 0,
                 totalDoctors: totalDoctors || 0,
                 totalHospitals: totalHospitals || 0,
-                formSubmissions: Object.entries(submissionsByTemplate || {}).map(
-                    ([name, count]) => ({
-                        templateId: name,
-                        templateName: name,
-                        count,
-                    })
-                ),
+                formSubmissions: formSubmissionsArray,
                 appointmentsByStatus: appointmentsByStatus || {},
                 averageRating,
             });
@@ -224,13 +231,25 @@ export default function StatisticsPage() {
     }
 
     const formSubmissionsData = {
-        labels: statistics?.formSubmissions.map((s) => s.templateName) || [],
+        labels: statistics?.formSubmissions?.map((s) => s.templateName) || [],
         datasets: [
             {
-                label: 'Form Submissions',
-                data: statistics?.formSubmissions.map((s) => s.count) || [],
-                backgroundColor: 'rgba(99, 102, 241, 0.5)',
-                borderColor: 'rgba(99, 102, 241, 1)',
+                label: 'Număr de completări',
+                data: statistics?.formSubmissions?.map((s) => s.count) || [],
+                backgroundColor: [
+                    'rgba(99, 102, 241, 0.5)',
+                    'rgba(52, 211, 153, 0.5)',
+                    'rgba(239, 68, 68, 0.5)',
+                    'rgba(245, 158, 11, 0.5)',
+                    'rgba(147, 51, 234, 0.5)',
+                ],
+                borderColor: [
+                    'rgba(99, 102, 241, 1)',
+                    'rgba(52, 211, 153, 1)',
+                    'rgba(239, 68, 68, 1)',
+                    'rgba(245, 158, 11, 1)',
+                    'rgba(147, 51, 234, 1)',
+                ],
                 borderWidth: 1,
             },
         ],
@@ -463,7 +482,15 @@ export default function StatisticsPage() {
                                     maintainAspectRatio: false,
                                     plugins: {
                                         legend: {
-                                            display: false,
+                                            display: true,
+                                            position: 'top',
+                                        },
+                                        title: {
+                                            display: true,
+                                            text: 'Formulare completate pe tip',
+                                            font: {
+                                                size: 16,
+                                            }
                                         },
                                     },
                                     scales: {
@@ -472,12 +499,18 @@ export default function StatisticsPage() {
                                             grid: {
                                                 color: 'rgba(0, 0, 0, 0.05)',
                                             },
+                                            ticks: {
+                                                precision: 0
+                                            }
                                         },
                                         x: {
                                             grid: {
                                                 display: false,
                                             },
                                         },
+                                    },
+                                    animation: {
+                                        duration: 2000,
                                     },
                                 }}
                             />

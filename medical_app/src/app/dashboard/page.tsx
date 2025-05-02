@@ -12,17 +12,34 @@ export default function DashboardPage() {
     const [loading, setLoading] = useState(true);
     const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+    const [userRole, setUserRole] = useState<string | null>(null);
 
     useEffect(() => {
+        fetchUserRole();
         fetchFormTemplates();
     }, []);
+
+    const fetchUserRole = async () => {
+        try {
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', user?.id)
+                .single();
+            
+            setUserRole(profile?.role || null);
+        } catch (error) {
+            console.error('Error fetching user role:', error);
+        }
+    };
 
     const fetchFormTemplates = async () => {
         try {
             const { data, error } = await supabase
                 .from('form_templates')
                 .select('*')
-                .eq('is_active', true);
+                .eq('is_active', true)
+                .order('created_at', { ascending: false });
 
             if (error) throw error;
             setFormTemplates(data || []);
@@ -71,25 +88,27 @@ export default function DashboardPage() {
                             Medical Forms
                         </h2>
                         <p className="mt-2 text-sm text-gray-500">
-                            Manage and fill out medical forms for your patients
+                            Complete medical forms for your needs
                         </p>
                     </div>
-                    <div className="mt-4 sm:mt-0 flex space-x-3">
-                        <Link
-                            href="/dashboard/forms/new"
-                            className="inline-flex items-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transform transition-all duration-200 hover:scale-105"
-                        >
-                            <svg className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                            </svg>
-                            Create Custom Form
-                        </Link>
-                    </div>
+                    {userRole === 'admin' && (
+                        <div className="mt-4 sm:mt-0 flex space-x-3">
+                            <Link
+                                href="/dashboard/forms/new"
+                                className="inline-flex items-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transform transition-all duration-200 hover:scale-105"
+                            >
+                                <svg className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                                </svg>
+                                Create Custom Form
+                            </Link>
+                        </div>
+                    )}
                 </div>
 
                 <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     {/* COVID-19 Form Card */}
-                    <div className="bg-white overflow-hidden rounded-2xl shadow-lg transform transition-all duration-200 hover:scale-105 hover:shadow-xl border border-gray-100">
+                    {/* <div className="bg-white overflow-hidden rounded-2xl shadow-lg transform transition-all duration-200 hover:scale-105 hover:shadow-xl border border-gray-100">
                         <div className="p-6">
                             <div className="flex items-center">
                                 <div className="flex-shrink-0 p-3 bg-indigo-100 rounded-lg">
@@ -128,7 +147,7 @@ export default function DashboardPage() {
                                 </Link>
                             </div>
                         </div>
-                    </div>
+                    </div> */}
 
                     {/* Dynamic Form Templates */}
                     {formTemplates.map((template) => (
@@ -163,21 +182,23 @@ export default function DashboardPage() {
                                             </p>
                                         </div>
                                     </div>
-                                    <button
-                                        onClick={() => setShowDeleteConfirm(template.id)}
-                                        className="p-2 text-gray-400 hover:text-red-500 transition-colors duration-200"
-                                    >
-                                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
-                                    </button>
+                                    {userRole === 'admin' && (
+                                        <button
+                                            onClick={() => setShowDeleteConfirm(template.id)}
+                                            className="p-2 text-gray-400 hover:text-red-500 transition-colors duration-200"
+                                        >
+                                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    )}
                                 </div>
                                 <div className="mt-8 space-y-4">
                                     <Link
                                         href={`/dashboard/forms/${template.id}`}
                                         className="w-full inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-lg text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 transform transition-all duration-200"
                                     >
-                                        Fill Form
+                                        Complete Form
                                         <svg className="ml-2 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                                         </svg>

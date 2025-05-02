@@ -9,12 +9,14 @@ import { StarIcon as StarIconOutline } from '@heroicons/react/24/outline';
 interface Feedback {
     id: string;
     user_id: string;
-    doctor_id: string;
+    content: string;
     rating: number;
-    comment: string;
     created_at: string;
-    user_name: string;
-    doctor_name: string;
+    user?: {
+        id: string;
+        full_name: string;
+        email: string;
+    };
 }
 
 interface Doctor {
@@ -30,9 +32,8 @@ export default function FeedbackList() {
     const [loading, setLoading] = useState(true);
     const [showAddModal, setShowAddModal] = useState(false);
     const [newFeedback, setNewFeedback] = useState({
-        doctor_id: '',
         rating: 0,
-        comment: ''
+        content: ''
     });
 
     useEffect(() => {
@@ -42,24 +43,31 @@ export default function FeedbackList() {
 
     const fetchFeedback = async () => {
         try {
-            const { data, error } = await supabase
+            // Primul pas: obține feedback-urile
+            const { data: feedbackData, error: feedbackError } = await supabase
                 .from('feedback')
-                .select(`
-                    *,
-                    users!feedback_user_id_fkey(full_name, email),
-                    doctors:users!feedback_doctor_id_fkey(full_name, email)
-                `)
+                .select('*')
                 .order('created_at', { ascending: false });
 
-            if (error) throw error;
+            if (feedbackError) throw feedbackError;
 
-            const formattedFeedback = data.map(item => ({
-                ...item,
-                user_name: item.users?.full_name || item.users?.email,
-                doctor_name: item.doctors?.full_name || item.doctors?.email
+            // Al doilea pas: obține informațiile despre utilizatori
+            const userIds = feedbackData?.map(f => f.user_id) || [];
+            const { data: userData, error: userError } = await supabase
+                .from('profiles')
+                .select('id, full_name, email')
+                .in('id', userIds);
+
+            if (userError) throw userError;
+
+            // Combină datele
+            const combinedData = feedbackData?.map(feedback => ({
+                ...feedback,
+                user: userData?.find(u => u.id === feedback.user_id)
             }));
 
-            setFeedback(formattedFeedback);
+            console.log('Combined feedback data:', combinedData);
+            setFeedback(combinedData || []);
         } catch (error) {
             console.error('Error fetching feedback:', error);
         } finally {
@@ -70,12 +78,13 @@ export default function FeedbackList() {
     const fetchDoctors = async () => {
         try {
             const { data, error } = await supabase
-                .from('users')
+                .from('profiles')
                 .select('id, full_name, email')
                 .eq('role', 'doctor');
 
             if (error) throw error;
-            setDoctors(data);
+            console.log('Doctors data:', data);
+            setDoctors(data || []);
         } catch (error) {
             console.error('Error fetching doctors:', error);
         }
@@ -83,22 +92,30 @@ export default function FeedbackList() {
 
     const handleAddFeedback = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!user) return;
+        
         try {
+            console.log('Submitting feedback:', {
+                user_id: user.id,
+                content: newFeedback.content,
+                rating: newFeedback.rating
+            });
+
             const { error } = await supabase
                 .from('feedback')
-                .insert([
-                    {
-                        user_id: user?.id,
-                        doctor_id: newFeedback.doctor_id,
-                        rating: newFeedback.rating,
-                        comment: newFeedback.comment
-                    }
-                ]);
+                .insert({
+                    user_id: user.id,
+                    content: newFeedback.content,
+                    rating: newFeedback.rating
+                });
 
-            if (error) throw error;
+            if (error) {
+                console.error('Supabase error:', error);
+                throw error;
+            }
 
             setShowAddModal(false);
-            setNewFeedback({ doctor_id: '', rating: 0, comment: '' });
+            setNewFeedback({ rating: 0, content: '' });
             fetchFeedback();
         } catch (error) {
             console.error('Error adding feedback:', error);
@@ -115,121 +132,149 @@ export default function FeedbackList() {
 
     return (
         <div className="container mx-auto px-4 py-8">
-            <div className="flex justify-between items-center mb-6">
-                <h1 className="text-2xl font-bold text-gray-900">Feedback</h1>
+            <div className="flex justify-between items-center mb-8">
+                <h1 className="text-3xl font-bold text-gray-900">Feedback-uri</h1>
                 <button
                     onClick={() => setShowAddModal(true)}
-                    className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-3 rounded-lg 
+                             hover:from-indigo-700 hover:to-purple-700 transition-all duration-200 
+                             shadow-md hover:shadow-lg flex items-center gap-2"
                 >
-                    Add Feedback
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Adaugă Feedback
                 </button>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
                 {feedback.map((item) => (
-                    <div key={item.id} className="bg-white rounded-lg shadow-md p-6">
-                        <div className="flex justify-between items-start mb-4">
-                            <div>
-                                <h3 className="text-lg font-semibold text-gray-900">
-                                    {item.doctor_name}
-                                </h3>
+                    <div key={item.id} 
+                         className="bg-white rounded-xl shadow-md hover:shadow-lg transition-shadow duration-200 
+                                  overflow-hidden border border-gray-100">
+                        <div className="p-6">
+                            <div className="flex justify-between items-start mb-4">
+                                <div className="flex-1">
+                                    <h3 className="text-xl font-semibold text-gray-900 truncate">
+                                        {item.user?.full_name || 'Anonim'}
+                                    </h3>
+                                    <p className="text-sm text-gray-500 truncate mt-1">
+                                        {item.user?.email}
+                                    </p>
+                                </div>
+                                <div className="flex bg-gray-50 rounded-lg p-2">
+                                    {[...Array(5)].map((_, index) => (
+                                        <StarIcon
+                                            key={index}
+                                            className={`h-5 w-5 ${
+                                                index < item.rating
+                                                    ? 'text-yellow-400'
+                                                    : 'text-gray-200'
+                                            }`}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                            
+                            <div className="mt-4">
+                                <div className="bg-gray-50 rounded-lg p-4">
+                                    <p className="text-gray-700 whitespace-pre-wrap break-words">
+                                        {item.content}
+                                    </p>
+                                </div>
+                            </div>
+                            
+                            <div className="mt-4 pt-4 border-t border-gray-100 flex justify-between items-center">
                                 <p className="text-sm text-gray-500">
-                                    by {item.user_name}
+                                    {new Date(item.created_at).toLocaleDateString('ro-RO', {
+                                        year: 'numeric',
+                                        month: 'long',
+                                        day: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit'
+                                    })}
                                 </p>
                             </div>
-                            <div className="flex">
-                                {[...Array(5)].map((_, index) => (
-                                    <StarIcon
-                                        key={index}
-                                        className={`h-5 w-5 ${
-                                            index < item.rating
-                                                ? 'text-yellow-400'
-                                                : 'text-gray-200'
-                                        }`}
-                                    />
-                                ))}
-                            </div>
                         </div>
-                        <p className="text-gray-600">{item.comment}</p>
-                        <p className="text-sm text-gray-400 mt-4">
-                            {new Date(item.created_at).toLocaleDateString()}
-                        </p>
                     </div>
                 ))}
             </div>
 
             {showAddModal && (
-                <div className="fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center">
-                    <div className="bg-white rounded-lg p-8 max-w-md w-full">
-                        <h2 className="text-xl font-bold mb-4">Add New Feedback</h2>
-                        <form onSubmit={handleAddFeedback}>
-                            <div className="mb-4">
-                                <label className="block text-gray-700 text-sm font-bold mb-2">
-                                    Doctor
-                                </label>
-                                <select
-                                    value={newFeedback.doctor_id}
-                                    onChange={(e) => setNewFeedback({ ...newFeedback, doctor_id: e.target.value })}
-                                    className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                    required
-                                >
-                                    <option value="">Select a doctor</option>
-                                    {doctors.map((doctor) => (
-                                        <option key={doctor.id} value={doctor.id}>
-                                            {doctor.full_name || doctor.email}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="mb-4">
-                                <label className="block text-gray-700 text-sm font-bold mb-2">
-                                    Rating
-                                </label>
-                                <div className="flex space-x-1">
-                                    {[1, 2, 3, 4, 5].map((rating) => (
-                                        <button
-                                            key={rating}
-                                            type="button"
-                                            onClick={() => setNewFeedback({ ...newFeedback, rating })}
-                                            className="focus:outline-none"
-                                        >
-                                            {rating <= newFeedback.rating ? (
-                                                <StarIcon className="h-8 w-8 text-yellow-400" />
-                                            ) : (
-                                                <StarIconOutline className="h-8 w-8 text-gray-300 hover:text-yellow-400" />
-                                            )}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                            <div className="mb-4">
-                                <label className="block text-gray-700 text-sm font-bold mb-2">
-                                    Comment
-                                </label>
-                                <textarea
-                                    value={newFeedback.comment}
-                                    onChange={(e) => setNewFeedback({ ...newFeedback, comment: e.target.value })}
-                                    className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                    rows={4}
-                                    required
-                                />
-                            </div>
-                            <div className="flex justify-end">
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center p-4 z-50">
+                    <div className="bg-white rounded-xl shadow-xl max-w-lg w-full transform transition-all">
+                        <div className="p-6">
+                            <div className="flex justify-between items-center mb-6">
+                                <h2 className="text-2xl font-bold text-gray-900">Adaugă Feedback Nou</h2>
                                 <button
-                                    type="button"
                                     onClick={() => setShowAddModal(false)}
-                                    className="bg-gray-300 text-gray-700 px-4 py-2 rounded-md mr-2 hover:bg-gray-400"
+                                    className="text-gray-400 hover:text-gray-600 transition-colors"
                                 >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700"
-                                >
-                                    Submit Feedback
+                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
                                 </button>
                             </div>
-                        </form>
+
+                            <form onSubmit={handleAddFeedback} className="space-y-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Rating
+                                    </label>
+                                    <div className="flex space-x-2 bg-gray-50 p-3 rounded-lg">
+                                        {[1, 2, 3, 4, 5].map((rating) => (
+                                            <button
+                                                key={rating}
+                                                type="button"
+                                                onClick={() => setNewFeedback({ ...newFeedback, rating })}
+                                                className="focus:outline-none transform hover:scale-110 transition-transform"
+                                            >
+                                                {rating <= newFeedback.rating ? (
+                                                    <StarIcon className="h-8 w-8 text-yellow-400" />
+                                                ) : (
+                                                    <StarIconOutline className="h-8 w-8 text-gray-300 hover:text-yellow-400" />
+                                                )}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Feedback-ul tău
+                                    </label>
+                                    <textarea
+                                        value={newFeedback.content}
+                                        onChange={(e) => setNewFeedback({ ...newFeedback, content: e.target.value })}
+                                        className="w-full px-4 py-3 rounded-lg border border-gray-200 
+                                                 focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                                                 resize-none bg-white text-gray-900 placeholder-gray-400"
+                                        rows={4}
+                                        placeholder="Împărtășește experiența ta..."
+                                        required
+                                    />
+                                </div>
+
+                                <div className="flex justify-end space-x-4 pt-4">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAddModal(false)}
+                                        className="px-6 py-3 bg-gray-100 text-gray-700 rounded-lg 
+                                                 hover:bg-gray-200 transition-colors"
+                                    >
+                                        Anulează
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 
+                                                 text-white rounded-lg hover:from-indigo-700 hover:to-purple-700 
+                                                 transition-all shadow-md hover:shadow-lg"
+                                    >
+                                        Trimite Feedback
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             )}

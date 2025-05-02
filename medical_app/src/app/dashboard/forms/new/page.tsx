@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
@@ -43,6 +43,17 @@ export default function NewFormPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        
+        // Verificări inițiale
+        if (fields.length === 0) {
+            setError('Adaugă cel puțin un câmp în formular');
+            return;
+        }
+        if (!formName.trim()) {
+            setError('Numele formularului este obligatoriu');
+            return;
+        }
+
         setLoading(true);
         setError('');
 
@@ -50,10 +61,10 @@ export default function NewFormPage() {
             const { data: { user } } = await supabase.auth.getUser();
             
             if (!user) {
-                throw new Error('User not authenticated');
+                throw new Error('Utilizatorul nu este autentificat');
             }
 
-            const { data, error: supabaseError } = await supabase
+            const { error: supabaseError } = await supabase
                 .from('form_templates')
                 .insert([
                     {
@@ -63,18 +74,32 @@ export default function NewFormPage() {
                         is_active: true,
                         user_id: user.id,
                     }
-                ])
-                .select();
+                ]);
 
             if (supabaseError) throw supabaseError;
 
-            router.push('/dashboard');
+            // Resetăm starea și redirecționăm
+            setFormName('');
+            setFormDescription('');
+            setFields([]);
+            setLoading(false);
+            
+            // Folosim replace în loc de push pentru a preveni navigarea înapoi
+            router.replace('/dashboard');
+            
         } catch (err: any) {
-            setError(err.message || 'Failed to create form template');
-        } finally {
+            setError(err.message || 'Nu s-a putut crea formularul');
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        // Cleanup function
+        return () => {
+            setLoading(false);
+            setError('');
+        };
+    }, []);
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 py-8 px-4 sm:px-6 lg:px-8">
@@ -271,10 +296,10 @@ export default function NewFormPage() {
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                                     </svg>
-                                    Creating Form...
+                                    Se creează formularul...
                                 </>
                             ) : (
-                                'Create Form Template'
+                                'Creează formular'
                             )}
                         </button>
                     </div>
