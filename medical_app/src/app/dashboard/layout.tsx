@@ -23,6 +23,7 @@ const navigationConfig = {
     client: [
         { name: 'My Forms', href: '/dashboard', icon: HomeIcon },
         { name: 'My Appointments', href: '/dashboard/appointments', icon: CalendarIcon },
+        { name: 'Doctors', href: '/dashboard/doctors', icon: UserGroupIcon },
         { name: 'Chat with Doctor', href: '/dashboard/chat', icon: ChatBubbleLeftRightIcon },
         { name: 'Give Feedback', href: '/dashboard/feedback', icon: StarIcon },
     ],
@@ -42,6 +43,7 @@ const navigationConfig = {
         { name: 'Hospitals', href: '/dashboard/hospitals', icon: BuildingOfficeIcon },
         { name: 'Appointments', href: '/dashboard/appointments', icon: CalendarIcon },
         { name: 'Feedback', href: '/dashboard/feedback', icon: StarIcon },
+        { name: 'Accounts', href: '/dashboard/accounts', icon: UserGroupIcon },
     ],
 };
 
@@ -92,36 +94,44 @@ export default function DashboardLayout({
     };
 
     return (
-        <div className="min-h-screen bg-gray-100">
-            <div className="flex h-screen bg-gray-100">
-                {/* Sidebar */}
+        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+            <div className="flex h-screen">
+                {/* Sidebar - Modernizat */}
                 <div className="hidden md:flex md:flex-shrink-0">
-                    <div className="flex flex-col w-64">
-                        <div className="flex flex-col flex-grow pt-5 pb-4 overflow-y-auto bg-white border-r">
-                            <div className="flex items-center flex-shrink-0 px-4">
-                                <h1 className="text-xl font-semibold text-gray-800">
-                                    Medical Dashboard
+                    <div className="flex flex-col w-72">
+                        <div className="flex flex-col flex-grow overflow-y-auto bg-white shadow-lg rounded-r-2xl">
+                            {/* Logo și titlu */}
+                            <div className="flex items-center px-6 py-8">
+                                <div className="bg-indigo-600 p-2 rounded-lg">
+                                    <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                                    </svg>
+                                </div>
+                                <h1 className="ml-3 text-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                                    MedCare
                                 </h1>
                             </div>
-                            <div className="mt-5 flex-grow flex flex-col">
-                                <nav className="flex-1 px-2 space-y-1">
+
+                            {/* Navigation */}
+                            <div className="flex-grow px-4">
+                                <nav className="space-y-1">
                                     {userNavigation.map((item) => {
                                         const isActive = pathname === item.href;
                                         return (
                                             <Link
                                                 key={item.name}
                                                 href={item.href}
-                                                className={`group flex items-center px-2 py-2 text-sm font-medium rounded-md ${
+                                                className={`group flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all duration-200 ${
                                                     isActive
-                                                        ? 'bg-gray-100 text-gray-900'
-                                                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                                                        ? 'bg-indigo-50 text-indigo-600'
+                                                        : 'text-gray-600 hover:bg-gray-50 hover:text-indigo-600'
                                                 }`}
                                             >
                                                 <item.icon
-                                                    className={`mr-3 flex-shrink-0 h-6 w-6 ${
+                                                    className={`mr-3 flex-shrink-0 h-5 w-5 transition-colors duration-200 ${
                                                         isActive
-                                                            ? 'text-gray-500'
-                                                            : 'text-gray-400 group-hover:text-gray-500'
+                                                            ? 'text-indigo-600'
+                                                            : 'text-gray-400 group-hover:text-indigo-600'
                                                     }`}
                                                     aria-hidden="true"
                                                 />
@@ -131,23 +141,32 @@ export default function DashboardLayout({
                                     })}
                                 </nav>
                             </div>
-                            <div className="flex-shrink-0 flex border-t border-gray-200 p-4">
-                                <div className="flex items-center">
-                                    <div>
-                                        <p className="text-sm font-medium text-gray-700">
+
+                            {/* User Profile Section */}
+                            <div className="flex-shrink-0 p-4 border-t border-gray-200">
+                                <div className="flex items-center space-x-4">
+                                    <div className="flex-shrink-0">
+                                        <div className="h-10 w-10 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center">
+                                            <span className="text-white font-medium text-sm">
+                                                {(user.user_metadata?.full_name || user.email).charAt(0).toUpperCase()}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-semibold text-gray-700 truncate">
                                             {user.user_metadata?.full_name || user.email}
                                         </p>
-                                        <p className="text-xs font-medium text-gray-500">
+                                        <p className="text-xs text-gray-500 truncate">
                                             {getRoleName(user.user_metadata?.role as UserRole)}
                                         </p>
                                     </div>
                                     <button
                                         onClick={handleSignOut}
-                                        className="ml-auto flex-shrink-0 bg-white p-1 text-gray-400 rounded-full hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                                        className="flex-shrink-0 p-2 text-gray-400 hover:text-gray-500 rounded-lg hover:bg-gray-100 transition-all duration-200"
+                                        title="Sign out"
                                     >
-                                        <span className="sr-only">Sign out</span>
                                         <svg
-                                            className="h-6 w-6"
+                                            className="h-5 w-5"
                                             fill="none"
                                             viewBox="0 0 24 24"
                                             stroke="currentColor"
@@ -166,7 +185,7 @@ export default function DashboardLayout({
                     </div>
                 </div>
 
-                {/* Main content */}
+                {/* Main Content Area */}
                 <div className="flex flex-col flex-1 overflow-hidden">
                     <main className="flex-1 relative overflow-y-auto focus:outline-none">
                         <div className="py-6">
@@ -177,6 +196,15 @@ export default function DashboardLayout({
                     </main>
                 </div>
             </div>
+
+            {/* Loading State */}
+            {isLoading && (
+                <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+                    <div className="bg-white p-4 rounded-full">
+                        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-600"></div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 } 

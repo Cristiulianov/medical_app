@@ -61,26 +61,37 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     useEffect(() => {
-        // Verifică sesiunea curentă
+        // Initialize session persistence
         supabase.auth.getSession().then(async ({ data: { session } }) => {
             if (session?.user) {
-                await updateUserWithProfile(session.user as User);
+                const updatedUser = await updateUserWithProfile(session.user as User);
+                setUser(updatedUser as User);
+                // Only redirect if we're not already on the dashboard
+                if (!window.location.pathname.includes('/dashboard')) {
+                    router.push('/dashboard');
+                }
             }
             setLoading(false);
         });
 
-        // Ascultă schimbările de autentificare
+        // Listen for auth state changes
         const {
             data: { subscription },
         } = supabase.auth.onAuthStateChange(async (event, session) => {
-            console.log('Auth state changed:', event);
+            console.log('Auth state changed:', event, session);
             
-            if (event === 'SIGNED_IN' && session?.user) {
+            if (session?.user) {
                 const updatedUser = await updateUserWithProfile(session.user as User);
-                router.push('/dashboard');
-            } else if (event === 'SIGNED_OUT') {
+                setUser(updatedUser as User);
+                // Only redirect if we're not already on the dashboard
+                if (event === 'SIGNED_IN' && !window.location.pathname.includes('/dashboard')) {
+                    router.push('/dashboard');
+                }
+            } else {
                 setUser(null);
-                router.push('/auth/login');
+                if (event === 'SIGNED_OUT') {
+                    router.push('/auth/login');
+                }
             }
             setLoading(false);
         });
@@ -89,37 +100,52 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }, [router]);
 
     const signIn = async (email: string, password: string) => {
-        const { data, error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
+        try {
+            const { data, error } = await supabase.auth.signInWithPassword({
+                email,
+                password,
+            });
 
-        if (error) throw error;
-        if (data.user) {
-            await updateUserWithProfile(data.user as User);
+            if (error) throw error;
+            if (data.user) {
+                await updateUserWithProfile(data.user as User);
+            }
+        } catch (error) {
+            console.error('Error signing in:', error);
+            throw error;
         }
     };
 
     const signUp = async (email: string, password: string, metadata: any) => {
-        const { error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    ...metadata,
-                    role: metadata.role || 'client', // Default role is client
+        try {
+            const { error } = await supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        ...metadata,
+                        role: metadata.role || 'client', // Default role is client
+                    },
                 },
-            },
-        });
+            });
 
-        if (error) throw error;
+            if (error) throw error;
+        } catch (error) {
+            console.error('Error signing up:', error);
+            throw error;
+        }
     };
 
     const signOut = async () => {
-        const { error } = await supabase.auth.signOut();
-        if (error) throw error;
-        setUser(null);
-        router.push('/auth/login');
+        try {
+            const { error } = await supabase.auth.signOut();
+            if (error) throw error;
+            setUser(null);
+            router.push('/auth/login');
+        } catch (error) {
+            console.error('Error signing out:', error);
+            throw error;
+        }
     };
 
     const value = {
