@@ -53,6 +53,25 @@ export default function AppointmentsList() {
         appointment_date: '',
         notes: ''
     });
+    const [userRole, setUserRole] = useState<string | null>(null);
+
+    useEffect(() => {
+        const fetchUserRole = async () => {
+            if (!user) return;
+            
+            const { data, error } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', user.id)
+                .single();
+                
+            if (data) {
+                setUserRole(data.role);
+            }
+        };
+        
+        fetchUserRole();
+    }, [user]);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -74,43 +93,62 @@ export default function AppointmentsList() {
     }, []);
 
     const fetchAppointments = async () => {
-        try {
-            const { data, error } = await supabase
-                .from('appointments')
-                .select(`
-                    *,
-                    patient:profiles!appointments_patient_id_fkey(
-                        id,
-                        full_name,
-                        email
-                    ),
-                    doctor:profiles!appointments_doctor_id_fkey(
-                        id,
-                        full_name,
-                        email,
-                        specialization,
-                        experience,
-                        phone
-                    ),
-                    hospital:hospitals!appointments_hospital_id_fkey(
-                        id,
-                        name,
-                        address,
-                        phone
-                    )
-                `)
-                .order('appointment_date', { ascending: true });
+        if (!user) return;
 
-            if (error) {
-                console.error('Error fetching appointments:', error);
-                return;
+        // Mai întâi obținem rolul utilizatorului
+        const { data: profileData } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+
+        if (!profileData) return;
+
+        // Construim query-ul cu numele exact al relațiilor
+        let query = supabase
+            .from('appointments')
+            .select(`
+                id,
+                appointment_date,
+                status,
+                symptoms,
+                diagnosis,
+                treatment,
+                doctor:profiles!appointments_doctor_id_fkey(
+                    id,
+                    full_name,
+                    specialization,
+                    phone
+                ),
+                patient:profiles!appointments_patient_id_fkey(
+                    id,
+                    full_name,
+                    phone
+                )
+            `);
+
+        // Aplicăm filtrarea în funcție de rol
+        if (profileData.role !== 'admin') {
+            if (profileData.role === 'doctor') {
+                query = query.eq('doctor_id', user.id);
+            } else {
+                query = query.eq('patient_id', user.id);
             }
-            
-            console.log('Appointments data:', data); // Pentru debugging
-            setAppointments(data || []);
-        } catch (error) {
-            console.error('Error in fetchAppointments:', error);
         }
+
+        // Adăugăm ordinea
+        query = query.order('appointment_date', { ascending: false });
+
+        const { data, error } = await query;
+
+        if (error) {
+            console.error('Error:', error);
+            return;
+        }
+
+        console.log('Appointments:', data); // Pentru debugging
+        setAppointments(data || []);
+        setLoading(false);
     };
 
     const fetchDoctors = async () => {
@@ -225,7 +263,7 @@ export default function AppointmentsList() {
                 {/* Header Section */}
                 <div className="text-center mb-12">
                     <h1 className="text-4xl font-extrabold text-gray-900 mb-4">
-                        Appointments Management
+                        {userRole === 'admin' ? 'All Appointments' : 'My Appointments'}
                     </h1>
                     <p className="text-lg text-gray-600 max-w-2xl mx-auto">
                         Schedule and manage your medical appointments
