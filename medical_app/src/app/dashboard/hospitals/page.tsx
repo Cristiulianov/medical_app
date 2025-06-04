@@ -51,6 +51,34 @@ export default function HospitalsPage() {
         (hospital as any).hospital_chains?.name?.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
+    const handleDeleteHospital = async (hospital: Hospital) => {
+        try {
+            if (confirm(`Are you sure you want to delete ${hospital.name} and ALL its appointments? This action cannot be undone.`)) {
+                // First delete all appointments for this hospital
+                const { error: appointmentsError } = await supabase
+                    .from('appointments')
+                    .delete()
+                    .eq('hospital_id', hospital.id);
+                
+                if (appointmentsError) throw appointmentsError;
+
+                // Then delete the hospital
+                const { error: hospitalError } = await supabase
+                    .from('hospitals')
+                    .delete()
+                    .eq('id', hospital.id);
+                
+                if (hospitalError) throw hospitalError;
+                
+                setError('');
+                await fetchHospitals();
+            }
+        } catch (error) {
+            console.error('Error deleting hospital:', error);
+            setError('Failed to delete hospital and its appointments. Please try again.');
+        }
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
@@ -184,22 +212,7 @@ export default function HospitalsPage() {
                                             Edit
                                         </button>
                                         <button
-                                            onClick={async () => {
-                                                if (confirm('Are you sure you want to delete this hospital?')) {
-                                                    try {
-                                                        const { error } = await supabase
-                                                            .from('hospitals')
-                                                            .delete()
-                                                            .eq('id', hospital.id);
-                                                        
-                                                        if (error) throw error;
-                                                        fetchHospitals();
-                                                    } catch (error) {
-                                                        console.error('Error deleting hospital:', error);
-                                                        setError('Failed to delete hospital');
-                                                    }
-                                                }
-                                            }}
+                                            onClick={() => handleDeleteHospital(hospital)}
                                             className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-xl text-red-600 bg-red-50 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-200"
                                         >
                                             <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
